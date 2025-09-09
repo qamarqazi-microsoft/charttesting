@@ -1,0 +1,73 @@
+# charts/base-istio-ingress/tests/requestauthentication_test.yaml
+
+suite: Istio Ingress RequestAuthentication Tests
+
+templates:
+- requestauthentication.yaml
+
+tests:
+- it: should correctly render the RequestAuthentication policy with multiple issuers
+  set:
+    issuers:
+    - issuer: "https://auth.example.com/realm/test"
+      jwks: "{\"keys\":[{\"kty\":\"RSA\",\"kid\":\"key1\",\"n\":\"some-n-value\",\"e\":\"AQAB\",\"alg\":\"RS256\"}]}"
+    - issuer: "https://another-auth.com/realm/prod"
+      jwks: "{\"keys\":[{\"kty\":\"RSA\",\"kid\":\"key2\",\"n\":\"another-n-value\",\"e\":\"AQAB\",\"alg\":\"RS256\"}]}"
+
+  asserts:
+  # Check if the Kind is RequestAuthentication
+  - isKind:
+      of: RequestAuthentication
+  # Check the metadata.name
+  - equal:
+      path: metadata.name
+      value: default-ingress
+  # Check the metadata.namespace
+  - equal:
+      path: metadata.namespace
+      value: aks-istio-ingress
+
+  # Assertions for the first jwtRules (https://auth.example.com/realm/test)
+  - equal:
+      path: spec.jwtRules[0].issuer
+      value: "https://auth.example.com/realm/test"
+  - equal:
+      path: spec.jwtRules[0].jwks
+      value: |
+        {"keys":[{"kty":"RSA","kid":"key1","n":"some-n-value","e":"AQAB","alg":"RS256"}]}
+  - equal:
+      path: spec.jwtRules[0].fromHeaders[0].name
+      value: "X-Rima-Upt"
+  - equal:
+      path: spec.jwtRules[0].fromHeaders[0].prefix
+      value: "Bearer "
+  - equal:
+      path: spec.jwtRules[0].forwardOriginalToken
+      value: true
+
+  # Assertions for the second jwtRules (https://another-auth.com/realm/prod)
+  - equal:
+      path: spec.jwtRules[1].issuer
+      value: "https://another-auth.com/realm/prod"
+  - equal:
+      path: spec.jwtRules[1].jwks
+      value: |
+        {"keys":[{"kty":"RSA","kid":"key2","n":"another-n-value","e":"AQAB","alg":"RS256"}]}
+  - equal:
+      path: spec.jwtRules[1].fromHeaders[0].name
+      value: "X-Rima-Upt"
+  - equal:
+      path: spec.jwtRules[1].fromHeaders[0].prefix
+      value: "Bearer "
+  - equal:
+      path: spec.jwtRules[1].forwardOriginalToken
+      value: true
+
+- it: should not render jwtRules if no issuers are provided
+  set:
+    issuers: []
+
+  asserts:
+  # Verify that no jwtRules were generated
+  - notExists:
+      path: spec.servers

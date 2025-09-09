@@ -1,0 +1,26 @@
+# charts/base-istio/tests/default_tl_test.yaml
+
+suite: Istio Default Telemetry Tests
+
+templates:
+- default-tl.yaml
+
+tests:
+- it: should create Telemetry with accessLogging envoy in aks-istio-system namespace
+  asserts:
+  # Check if the Kind is Telemetry
+  - isKind:
+      of: Telemetry
+  # Check the metadata.name
+  - equal:
+      path: metadata.name
+      value: default-logging
+  # Check the metadata.namespace
+  - equal:
+      path: metadata.namespace
+      value: aks-istio-system
+
+  # Check the spec.accessLogging.providers.name
+  - equal:
+      path: spec.accessLogging[0].providers[0].name
+      value: envoy

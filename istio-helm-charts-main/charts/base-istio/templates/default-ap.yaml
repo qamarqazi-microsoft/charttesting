@@ -1,0 +1,7 @@
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: default-allow-none
+  namespace: aks-istio-system
+spec:
+  action: ALLOW

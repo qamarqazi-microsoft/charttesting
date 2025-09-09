@@ -1,0 +1,27 @@
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: {{ .Values.resource.apiName }}
+  namespace: {{ .Values.resource.provider.arisCode }}
+spec:
+  selector:
+    matchLabels:
+      app: {{ .Values.resource.backend.appName }}
+  action: ALLOW
+  rules:
+  - from:
+    - source:
+        requestPrincipals: ["*"]
+        namespaces:
+        {{- if .Values.resource.provider.arisCode }}
+        - "."
+        {{- end }}
+        {{- if .Values.consumers.external}}
+        - aks-istio-ingress
+        {{- end }}
+        {{- range .Values.consumers.mesh }}
+        - {{ .arisCode }}
+        {{- end }}
+    when:
+    - key: request.headers[X-Envoy-Original-Path]
+      values: ["{{ .Values.resource.path }}"]

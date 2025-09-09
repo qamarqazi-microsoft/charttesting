@@ -1,0 +1,18 @@
+apiVersion: security.istio.io/v1
+kind: RequestAuthentication
+metadata:
+  name: default-ingress
+  namespace: aks-istio-ingress
+spec:
+  {{- if .Values.issuers }}
+  jwtRules:
+  {{- range .Values.issuers }}
+  - issuer: {{ .issuer | quote }}
+    jwks: >
+      {{ .jwks }}
+    fromHeaders:
+    - name: "X-Rima-Upt"
+      prefix: "Bearer "
+    forwardOriginalToken: true
+  {{- end }}
+  {{- end }}

@@ -1,0 +1,109 @@
+name: Run System Test
+description: "#Deploys consumer, provider, and Istio components, runs system tests and performs cleanup regardless of success or failure."
+
+on:
+  workflow_dispatch:
+    inputs:
+    test-type:
+      description: 'Type of test to run'
+      required: true
+      default: 'integration'
+      type: choice
+      options:
+        - integration
+        - performance
+
+jobs:
+  deploy-consumer:
+    name: Deploy Consumer
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Read consumer setup
+        run: |
+          echo "Read consumer setup..."
+
+      - name: Deploy Consumer
+        run: |
+          echo "Deploying consumer..."
+
+  deploy-provider:
+    name: Deploy Provider
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+      
+      - name: Read provider setup
+        run: |
+          echo "Read provider setup..."
+
+      - name: Deploy Provider
+        run: |
+          echo "Deploying provider..."
+
+  deploy-istio-chart:
+    name: Deploy Istio Chart
+    needs:
+      - deploy-consumer
+      - deploy-provider
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Deploy Istio
+        run: |
+          echo "Deploying Istio chart..."
+
+  run-integration-tests:
+    name: Run Integration Tests
+    needs:
+      - deploy-consumer
+      - deploy-provider
+      - deploy-istio-chart
+    if: ${{ github.event.inputs.test-type == 'integration' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Read test plan
+        run: |
+          echo "Read test plan..."
+      - name: Run Integration Tests
+        run: |
+          echo "Running integration tests..."
+
+  run-performance-tests:
+    name: Run Performance Tests
+    needs:
+      - deploy-consumer
+      - deploy-provider
+      - deploy-istio-chart
+    if: ${{ github.event.inputs.test-type == 'performance' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Read test plan
+        run: |
+          echo "Read test plan..."
+      - name: Run Performance Tests
+        run: |
+          echo "Running performance tests..."
+
+  cleanup:
+    name: Cleanup Resources
+    if: always()
+    needs:
+      - deploy-consumer
+      - deploy-provider
+      - deploy-istio-chart
+      - run-integration-tests
+      - run-performance-tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Read setup
+        run: |
+          echo "Read setup..."
+      - name: Cleanup
+        run: |
+          echo "Cleaning up resources..."

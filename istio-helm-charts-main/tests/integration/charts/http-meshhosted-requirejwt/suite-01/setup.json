@@ -1,0 +1,18 @@
+setup
+
+consumer:
+location:mesh
+deployment: curl
+namespace: namespace-01
+provider:
+location:mesh
+deployment: httpbin
+namespace: namespace-02
+
+consumer:
+location:aca
+deployment: curl
+provider:
+location:mesh
+deployment: httpbin
+namespace: namespace-02

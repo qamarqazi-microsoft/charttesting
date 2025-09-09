@@ -1,0 +1,26 @@
+# charts/base-istio/tests/default_pa_test.yaml
+
+suite: Istio Default PeerAuthentication Tests
+
+templates:
+- default-pa.yaml
+
+tests:
+- it: should create PeerAuthentication with STRICT mTLS in aks-istio-system namespace
+  asserts:
+  # Check if the Kind is PeerAuthentication
+  - isKind:
+      of: PeerAuthentication
+  # Check the metadata.name
+  - equal:
+      path: metadata.name
+      value: default-mtls
+  # Check the metadata.namespace
+  - equal:
+      path: metadata.namespace
+      value: aks-istio-system
+
+  # Check the spec.mtls.mode
+  - equal:
+      path: spec.mtls.mode
+      value: STRICT

@@ -1,0 +1,46 @@
+# Default values for HTTP-MeshHosted-RequireJWT.
+# This is a YAML-formatted file.
+# Declare variables to be passed into your templates.
+
+version: 1
+kind: api
+metadata:
+  tenant: int
+resource:
+  provider:
+    name: Lorem ipsum
+    arisCode: ap-01
+  classification: capability  # capability|internal|data
+  flavor: flv000266
+  requireJWT: true
+  authType: jwt  # eg: none, jwt, egress
+  apiName: billingaccount
+  headerMappings:
+  - claim: authorization.sub.idContext  # source claim name -> rootClaim, rootClaim.subpath
+    header: sub-idContext  # destination header name
+  - claim: authorization.APIIdentifier.id  # source claim name -> rootClaim, rootClaim.subpath
+    header: applicationId-idContext  # destination header name
+  - claim: authorization.APIIdentifier.idContext  # source claim name -> rootClaim, rootClaim.subpath
+    header: appIdentifier-idContext  # destination header name
+  hosts:
+  - xyz.com
+  - abc.com
+  path: "/anything/billingAccount/v1"
+  verbs:
+  - POST
+  - GET
+  - PUT
+  backend:
+    location: mesh  # mesh|external-> onprem|azure|internet
+    host: httpbin.ap-01.svc.cluster.local
+    appName: httpbin
+    port: 80
+    rewriteTo: "/anything/capability/business/b010-02/services/billingaccount/flv000266"
+consumers:
+  mesh:
+  - arisCode: ap-02
+    appIdentifier: "https://apigw-staging.bc/b010-02/billingaccount/flv000266/v5"
+  external:  # mesh|external-> onprem|azure|internet
+  - arisCode: ap-03
+    appIdentifier: "https://apigw-staging.bc/b010-02/billingaccount/flv000266/v1"
+  - arisCode: ap-04

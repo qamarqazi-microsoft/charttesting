@@ -1,0 +1,81 @@
+name: "Deploy to AKS via ArgoCD"
+description: "Performs deployment to AKS using ArgoCD"
+
+inputs:
+  azure-client-id:
+    description: 'Azure Client ID'
+    required: true
+  azure-client-secret:
+    description: 'Azure Client Secret'
+    required: true
+  azure-tenant-id:
+    description: 'Azure Tenant ID'
+    required: true
+  azure-subscription-id:
+    description: 'Azure Subscription ID'
+    required: true
+  aks-resource-group:
+    description: 'AKS Resource Group'
+    required: true
+  aks-cluster-name:
+    description: 'AKS Cluster Name'
+    required: true
+  argo-repo-url:
+    description: 'ArgoCD GitOps Repo URL'
+    required: true
+  argo-repo-branch:
+    description: 'Branch of ArgoCD Repo'
+    required: false
+    default: 'main'
+  deployment-namespace:
+    description: 'Namespace to deploy the application into'
+    required: true
+  deployment-template:
+    description: 'Template to deploy'
+    required: true
+
+runs:
+  using: "composite"
+  steps:
+    - name: Azure Login
+      run: echo "Placeholder: Azure Login"
+      shell: bash
+
+    - name: Set AKS Context
+      run: echo "Placeholder: Set AKS context"
+      shell: bash
+
+    - name: Generate Unique Namespace
+      run: echo "Placeholder: Generate unique namespace"
+      shell: bash
+
+    - name: Render Namespace Deployment
+      run: echo "Placeholder: Render namespace deployment"
+      shell: bash
+
+    - name: Render Workload Deployment
+      run: echo "Placeholder: Render workload deployment"
+      shell: bash
+
+    - name: Create GitHub App Token
+      run: echo "Placeholder: Create GitHub App token"
+      shell: bash
+
+    - name: Checkout Argo Repo
+      uses: actions/checkout@v4
+      with:
+        repository: ${{ inputs.argo-repo-url }}
+        ref: ${{ inputs.argo-repo-branch }}
+        token: ${{ github.token }}
+
+    - name: Modify Argo Repo
+      run: echo "Placeholder: Modify Argo repo"
+      shell: bash
+
+    - name: Commit And Push Argo Repo Changes
+      run: echo "Placeholder: Commit and push changes to Argo repo"
+      shell: bash
+
+    - name: Check if Deployment Is Synced and Healthy
+      run: echo "Placeholder: Check if deployment is synced and healthy"
+      shell: bash

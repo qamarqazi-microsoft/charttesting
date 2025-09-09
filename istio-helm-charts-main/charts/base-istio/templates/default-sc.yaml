@@ -1,0 +1,8 @@
+apiVersion: networking.istio.io/v1
+kind: Sidecar
+metadata:
+  name: default-block-outbound
+  namespace: aks-istio-system
+spec:
+  outboundTrafficPolicy:
+    mode: REGISTRY_ONLY

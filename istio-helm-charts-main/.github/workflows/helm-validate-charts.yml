@@ -1,0 +1,197 @@
+name: Validate Helm Charts
+
+on:
+  pull_request:
+    branches:
+    - main
+    - rel/**/*
+  workflow_dispatch:
+    inputs:
+      CHART_SELECTION:
+        description: 'Select chart(s) to test.'
+        required: true
+        type: choice
+        options:
+        - all # Option to test all charts
+        - base-istio-egress
+        - base-istio-ingress
+        - base-istio-namespace-incremental
+        - base-istio
+        - http-externalhosted-egressmtls
+        - http-externalhosted-requirejwt
+        - http-externalhosted
+        - http-meshhosted-requirejwt
+        - http-meshhosted
+        - tcp-externalhosted
+        - tcp-meshhosted
+        default: 'all'
+
+jobs:
+  select-charts:
+    name: Select Charts
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.set-matrix.outputs.matrix }}
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Select charts to test
+      id: set-matrix
+      run: |
+        SELECTED_OPTION="${{ github.event.inputs.CHART_SELECTION }}"
+        CHARTS_TO_TEST=""
+
+        if [[ "${{ github.event_name }}" == "workflow_dispatch" ]] && [[ "$SELECTED_OPTION" != "all" ]]; then
+          CHARTS_TO_TEST='["'$SELECTED_OPTION'"]'
+        else
+          CHARTS_TO_TEST=$(find charts -maxdepth 1 -mindepth 1 -type d | sed 's|^charts/||' | jq -R . | jq -s . -c)
+        fi
+
+        echo "Charts for matrix: $CHARTS_TO_TEST"
+        echo "matrix=$CHARTS_TO_TEST" >> $GITHUB_OUTPUT
+
+  yaml-lint:
+    name: ${{ matrix.chart }}
+    needs: select-charts
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        chart: ${{ fromJson(needs.select-charts.outputs.matrix) }}
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Run yamllint on chart directory
+      run: yamllint -c .yamllint.yaml charts/${{ matrix.chart }}
+
+    - name: Set up Helm
+      uses: azure/setup-helm@v4
+
+    - name: Run yamllint on rendered chart
+      run: |
+        CHART_PATH="charts/${{ matrix.chart }}"
+        RENDERED4LINT_FILE="${{ matrix.chart }}-rendered4lint.yaml" 
+
+        echo "Rendering Helm chart: $CHART_PATH"
+        helm template rendered4lint "$CHART_PATH" --values "$CHART_PATH/global.yaml" --values "$CHART_PATH/values.yaml" > "$RENDERED4LINT_FILE" 2>&1
+
+        echo "::group::Rendered YAML for ${{ matrix.chart }}"
+        cat "$RENDERED4LINT_FILE"
+        echo "::endgroup::"
+
+        echo "Running yamllint on rendered file: $RENDERED4LINT_FILE"
+        yamllint -c .yamllint.yaml "$RENDERED4LINT_FILE"
+
+  chart-test:
+    name: ${{ matrix.chart }}
+    needs: select-charts
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        chart: ${{ fromJson(needs.select-charts.outputs.matrix) }}
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Check for .helmignore
+      run: |
+        CHART_PATH="charts/${{ matrix.chart }}"
+        if [ ! -f "$CHART_PATH/.helmignore" ]; then
+          echo "::error file=$CHART_PATH/.helmignore::Missing .helmignore file in chart $CHART_PATH."
+          exit 1
+        fi
+        echo ".helmignore found in $CHART_PATH"
+
+    - name: Set up Helm
+      uses: azure/setup-helm@v4
+
+    - name: Set up Python
+      uses: actions/setup-python@v5
+
+    - name: Install chart-testing CLI
+      uses: helm/chart-testing-action@v2
+
+    - name: Run chart-testing (lint)
+      run: ct lint --config ct.yaml --charts charts/${{ matrix.chart }} --debug
+
+  unit-test:
+    name: ${{ matrix.chart }}
+    needs: select-charts
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        chart: ${{ fromJson(needs.select-charts.outputs.matrix) }}
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Install Helm
+      uses: azure/setup-helm@v4
+
+    - name: Install Python
+      uses: actions/setup-python@v5
+
+    - name: Install Helm unittest plugin
+      run: helm plugin install https://github.com/helm-unittest/helm-unittest
+      env:
+        HELM_HOME: /usr/local/bin/.helm
+
+    - name: Run Helm unit tests
+      run: helm unittest charts/${{ matrix.chart }}
+
+    - name: Run Helm unit tests
+      run: |
+        mkdir -p test-results/${{ matrix.chart }}
+        helm unittest charts/${{ matrix.chart }} \
+          --output-type junit \
+          --output-file test-results/${{ matrix.chart }}/results.xml
+
+    - name: Report test results
+      uses: dorny/test-reporter@v2
+      if: always()
+      with:
+        name: Helm Unit Tests (${{ matrix.chart }})
+        path: test-results/${{ matrix.chart }}/results.xml
+        reporter: java-junit
+
+  istio-test:
+    name: ${{ matrix.istio_version }} - ${{ matrix.chart }}
+    needs: [ select-charts, yaml-lint, chart-test, unit-test ]
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        chart: ${{ fromJson(needs.select-charts.outputs.matrix) }}
+        istio_version: [ '1.24.6', '1.25.3' ]
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Set up Helm
+      uses: azure/setup-helm@v4
+
+    - name: Install istioctl
+      run: |
+        curl -L https://istio.io/downloadIstio | ISTIO_VERSION=${{ matrix.istio_version }} sh -
+        echo "$PWD/istio-${{ matrix.istio_version }}/bin" >> $GITHUB_PATH
+
+    - name: istioctl version
+      run: istioctl version
+
+    - name: Validate with istioctl
+      run: |
+        CHART_PATH="charts/${{ matrix.chart }}"
+        RENDERED4ISTIO_FILE="${{ matrix.chart }}-rendered4istio.yaml" 
+
+        echo "Rendering Helm chart: $CHART_PATH"
+        helm template rendered4istio "$CHART_PATH" --values "$CHART_PATH/global.yaml" --values "$CHART_PATH/values.yaml" > "$RENDERED4ISTIO_FILE" 2>&1
+
+        echo "::group::Rendered YAML for ${{ matrix.chart }}"
+        cat "$RENDERED4ISTIO_FILE"
+        echo "::endgroup::"
+
+        echo "Running istioctl validate on rendered file: $RENDERED4ISTIO_FILE"
+        istioctl validate -f "$RENDERED4ISTIO_FILE"
+
+        echo "Running istioctl analyze on rendered file: $RENDERED_FILE"
+        istioctl analyze --use-kube=false "$RENDERED4ISTIO_FILE"

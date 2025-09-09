@@ -1,0 +1,20 @@
+# https://yamllint.readthedocs.io/en/stable/configuration.html
+extends: default
+# Custom rules
+rules:
+  # Allow longer lines because of templating syntax
+  line-length:
+    max: 160
+    level: warning
+  # Use 2 spaces for indentation, typical in Helm charts
+  indentation:
+    spaces: 2
+    indent-sequences: false
+  # Helm templates often use braces like {{ .Values.foo }} — this is different (Go templating), so the lint rule shouldn't apply there.
+  braces:
+    level: warning    
+    max-spaces-inside: 0
+
+# Ignore all files within any 'templates' directory inside 'charts' as they contain Go templating syntax that yamllint cannot parse.
+ignore:
+  - 'charts/**/templates/'

@@ -1,0 +1,44 @@
+apiVersion: security.istio.io/v1
+kind: RequestAuthentication
+metadata:
+  name: {{ .Values.resource.apiName }}
+  namespace: {{ .Values.resource.provider.arisCode }}
+spec:
+  selector:
+    matchLabels:
+      app: {{ .Values.resource.backend.appName }}
+  jwtRules:
+  {{- range $.Values.global.issuers }}
+  - issuer: "{{ .issuer }}"
+    {{- if .jwksuri }}
+    jwksUri: "{{ .jwksuri }}"
+    {{- else if .jwks }}
+    jwks: >
+      {{ .jwks }}
+    {{- end}}
+    audiences: 
+    {{- $audienceSet := list }}
+    {{- range $key, $value := $.Values.consumers }}
+      {{- range $value }}
+        {{- if .appIdentifier }}
+          {{- if not (has .appIdentifier $audienceSet) }}
+            {{- $audienceSet = append $audienceSet .appIdentifier }}
+          {{- end }}
+        {{- end }}
+      {{- end }}
+    {{- end }}
+    {{- range $audienceSet}}
+    - "{{ . }}"
+    {{- end}}
+    fromHeaders:
+    - name: "X-Rima-Upt"
+      prefix: "Bearer "
+    forwardOriginalToken: true
+    {{- if $.Values.resource.headerMappings }}
+    outputClaimToHeaders:
+    {{- range $headerMappings := $.Values.resource.headerMappings }}
+    - header: {{$headerMappings.header }}
+      claim: {{$headerMappings.claim }}
+    {{- end }}
+    {{- end }}
+  {{- end }}

@@ -1,0 +1,32 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ingress-secrets-sync
+  namespace: aks-istio-ingress
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ingress-secrets-sync
+  template:
+    metadata:
+      labels:
+        app: ingress-secrets-sync
+    spec:
+      containers:
+      - name: busybox
+        image: mcr.microsoft.com/oss/busybox/busybox:1.33.1
+        command:
+        - "/bin/sleep"
+        - "10"
+        volumeMounts:
+        - name: ingress-secrets-mount
+          mountPath: "/mnt/ingress-certs"
+          readOnly: true
+      volumes:
+      - name: ingress-secrets-mount
+        csi:
+          driver: secrets-store.csi.k8s.io
+          readOnly: true
+          volumeAttributes:
+            secretProviderClass: "ingress-secrets-sync"

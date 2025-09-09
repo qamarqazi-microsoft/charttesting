@@ -1,0 +1,50 @@
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: {{ .Values.resource.apiName }}
+  namespace: {{ .Values.resource.provider.arisCode }}
+spec:
+  exportTo:
+  - "."
+  - {{ .Values.global.namespace }}
+  {{- range .Values.consumers.mesh }}
+  - {{ .arisCode }}
+  {{- end }}
+  hosts:
+  {{- if .Values.consumers.external }}
+  {{- range .Values.resource.hosts }}
+  - {{ . }}
+  {{- end }}
+  {{- end }}
+  {{- if .Values.consumers.mesh }}
+  - {{ .Values.resource.backend.host }}
+  {{- end }}
+  gateways:
+  {{- if .Values.consumers.external }}
+  - {{ .Values.global.namespace }}/{{ .Values.global.ingressGateway }}
+  {{- end }}
+  {{- if .Values.consumers.mesh}}
+  - mesh
+  {{- end }}
+  http:
+  - match:
+    - uri:
+        prefix: {{.Values.resource.path }}
+      method:
+        regex: '^({{ .Values.resource.verbs | join "|" }})$'
+    {{- if and .Values.resource.backend.rewriteTo (ne .Values.resource.backend.rewriteTo (print .Values.resource.path)) }}
+    rewrite:
+      uri: {{.Values.resource.backend.rewriteTo }}
+    {{- end }}
+    route:
+    - destination:
+        host: {{.Values.resource.backend.host }}
+        port:
+          number: {{.Values.resource.backend.port }}
+  - match:
+    - uri:
+        prefix: {{.Values.resource.path}}
+    directResponse:
+      status: 405
+      body:
+        string: "Method not allowed"

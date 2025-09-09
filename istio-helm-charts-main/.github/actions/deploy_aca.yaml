@@ -1,0 +1,42 @@
+name: "Deploy Azure Container App Job"
+description: "Performs deployment to an Azure Container App Job"
+
+inputs:
+  azure-client-id:
+    description: 'Azure Client ID'
+    required: true
+  azure-client-secret:
+    description: 'Azure Client Secret'
+    required: true
+  azure-tenant-id:
+    description: 'Azure Tenant ID'
+    required: true
+  azure-subscription-id:
+    description: 'Azure Subscription ID'
+    required: true
+  resource-group:
+    description: 'Azure Resource Group'
+    required: true
+  containerapp-env:
+    description: 'Azure Container App Environment Name'
+    required: true
+  location:
+    description: 'Azure Region (e.g., eastus)'
+    required: true
+
+runs:
+  using: "composite"
+  steps:
+    - name: Azure Login
+      run: echo "Placeholder: Azure Login"
+      shell: bash
+
+    - name: Render Container App Job
+      shell: bash
+      run: |
+        echo "Placeholder: Render Container App Job"
+
+    - name: Create Container App Job
+      shell: bash
+      run: |
+        echo "Placeholder: Create Container App Job"

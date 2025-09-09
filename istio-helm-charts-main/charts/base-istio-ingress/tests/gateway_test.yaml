@@ -1,0 +1,58 @@
+# charts/base-istio-ingress/tests/gateway_test.yaml
+
+suite: Istio Ingress Gateway Tests
+
+templates:
+- gateway.yaml
+
+tests:
+- it: should configure multiple hosts correctly for the Gateway
+  set:
+    hosts:
+    - "api.proximus.be"
+
+  asserts:
+  # Check if the Kind is Gateway
+  - isKind:
+      of: Gateway
+  # Check the metadata.name
+  - equal:
+      path: metadata.name
+      value: default-ingress
+  # Check the metadata.namespace
+  - equal:
+      path: metadata.namespace
+      value: aks-istio-ingress
+  # Check the spec.selector.istio
+  - equal:
+      path: spec.selector.istio
+      value: aks-istio-ingressgateway-internal
+
+  # Assertions for the first host (api.proximus.be)
+  - equal:
+      path: spec.servers[0].port.number
+      value: 443
+  - equal:
+      path: spec.servers[0].port.name
+      value: https-api-proximus-be
+  - equal:
+      path: spec.servers[0].port.protocol
+      value: HTTPS
+  - equal:
+      path: spec.servers[0].hosts[0]
+      value: "api.proximus.be"
+  - equal:
+      path: spec.servers[0].tls.mode
+      value: SIMPLE
+  - equal:
+      path: spec.servers[0].tls.credentialName
+      value: "api-proximus-be-ingress-certs"
+
+- it: should not create any servers if 'hosts' list is empty
+  set:
+    hosts: []
+
+  asserts:
+  # Verify that no servers were generated
+  - notExists:
+      path: spec.servers

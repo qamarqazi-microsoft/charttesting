@@ -1,0 +1,31 @@
+# charts/base-istio-ingress/tests/authorizationpolicy_test.yaml
+
+suite: Istio Ingress AuthorizationPolicy Tests
+
+templates:
+- authorizationpolicy.yaml
+
+tests:
+- it: should create AuthorizationPolicy with allow a valid requestPrincipals in aks-istio-ingress namespace
+  asserts:
+  # Check if the Kind is AuthorizationPolicy
+  - isKind:
+      of: AuthorizationPolicy
+  # Check the metadata.name
+  - equal:
+      path: metadata.name
+      value: default-ingress
+  # Check the metadata.namespace
+  - equal:
+      path: metadata.namespace
+      value: aks-istio-ingress
+
+  # Verify the content of exactly 1 rule block that allows all valid JWT tokens
+  - equal:
+      path: spec
+      value:
+        action: ALLOW
+        rules:
+        - from:
+          - source:
+              requestPrincipals: ["*"]
